@@ -157,10 +157,99 @@ class Parser:
         expression = self.parse_expression()
 
         return PrintStatement(expression)
+    # ---------------- EXPRESSION PARSING ----------------
 
-    # Expression parsing
+    # OR has the lowest precedence
     def parse_expression(self):
-        return self.parse_addition()
+        return self.parse_or()
+
+    def parse_or(self):
+
+        left = self.parse_and()
+
+        while self.current_token().type == TokenType.OR:
+
+            operator = self.advance().value
+            right = self.parse_and()
+
+            left = BinaryOperation(
+                left,
+                operator,
+                right
+            )
+
+        return left
+
+    def parse_and(self):
+
+        left = self.parse_not()
+
+        while self.current_token().type == TokenType.AND:
+
+            operator = self.advance().value
+            right = self.parse_not()
+
+            left = BinaryOperation(
+                left,
+                operator,
+                right
+            )
+
+        return left
+
+    def parse_not(self):
+
+        if self.current_token().type == TokenType.NOT:
+
+            self.advance()
+
+            operand = self.parse_not()
+
+            return UnaryOperation("NOT", operand)
+
+        return self.parse_equality()
+
+    def parse_equality(self):
+
+        left = self.parse_comparison()
+
+        while self.current_token().type in (
+            TokenType.EQUAL,
+            TokenType.NOT_EQUAL
+        ):
+
+            operator = self.advance().value
+            right = self.parse_comparison()
+
+            left = BinaryOperation(
+                left,
+                operator,
+                right
+            )
+
+        return left
+
+    def parse_comparison(self):
+
+        left = self.parse_addition()
+
+        while self.current_token().type in (
+            TokenType.LESS_THAN,
+            TokenType.GREATER_THAN,
+            TokenType.LESS_EQUAL,
+            TokenType.GREATER_EQUAL
+        ):
+
+            operator = self.advance().value
+            right = self.parse_addition()
+
+            left = BinaryOperation(
+                left,
+                operator,
+                right
+            )
+
+        return left
 
     # Addition and subtraction
     def parse_addition(self):
@@ -205,7 +294,7 @@ class Parser:
 
         return left
 
-    # Unary minus
+    # Unary plus and minus
     def parse_unary(self):
 
         if self.current_token().type in (
@@ -228,21 +317,21 @@ class Parser:
 
         token = self.current_token()
 
-        # Number
         if token.type == TokenType.NUMBER:
+
             self.advance()
 
-            return Number(float(token.value)
-                          if "." in token.value
-                          else int(token.value))
+            return Number(
+                float(token.value)
+                if "." in token.value
+                else int(token.value)
+            )
 
-        # Identifier
         elif token.type == TokenType.IDENTIFIER:
-            self.advance()
 
+            self.advance()
             return Identifier(token.value)
 
-        # Parenthesized expression
         elif token.type == TokenType.LPAREN:
 
             self.advance()
@@ -257,6 +346,7 @@ class Parser:
             return expression
 
         else:
+
             raise ParserError(
                 "Expected a number, variable, or expression.",
                 token

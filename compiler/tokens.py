@@ -31,6 +31,19 @@ class TokenType(Enum):
     # Statement separator
     NEWLINE = auto()
 
+        # Comparison operators
+    LESS_THAN = auto()
+    GREATER_THAN = auto()
+    LESS_EQUAL = auto()
+    GREATER_EQUAL = auto()
+    EQUAL = auto()
+    NOT_EQUAL = auto()
+
+    # Logical operators
+    AND = auto()
+    OR = auto()
+    NOT = auto()
+
     # End of file
     EOF = auto()
 

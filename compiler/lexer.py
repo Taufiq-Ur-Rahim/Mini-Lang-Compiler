@@ -6,19 +6,25 @@ from compiler.error_handler import ErrorHandler, ErrorType
 class Lexer:
 
     KEYWORDS = {
-        "START": TokenType.START,
+         "START": TokenType.START,
         "END": TokenType.END,
         "LET": TokenType.LET,
-        "PRINT": TokenType.PRINT
+        "PRINT": TokenType.PRINT,
+        "AND": TokenType.AND,
+        "OR": TokenType.OR,
+        "NOT": TokenType.NOT
+      
     }
 
     SINGLE_CHAR_TOKENS = {
-        "+": TokenType.PLUS,
+             "+": TokenType.PLUS,
         "-": TokenType.MINUS,
         "*": TokenType.MULTIPLY,
         "/": TokenType.DIVIDE,
         "%": TokenType.MODULO,
         "=": TokenType.ASSIGN,
+        "<": TokenType.LESS_THAN,
+        ">": TokenType.GREATER_THAN,
         "(": TokenType.LPAREN,
         ")": TokenType.RPAREN
     }
@@ -179,8 +185,32 @@ class Lexer:
                 self.scan_number()
                 continue
 
-            # Operators and parentheses
+                       # Two-character comparison operators
+            if char in "<>!=" and self.peek() == "=":
+
+                line = self.line
+                column = self.column
+
+                operator = self.advance() + self.advance()
+
+                operator_types = {
+                    "<=": TokenType.LESS_EQUAL,
+                    ">=": TokenType.GREATER_EQUAL,
+                    "==": TokenType.EQUAL,
+                    "!=": TokenType.NOT_EQUAL
+                }
+
+                self.add_token(
+                    operator_types[operator],
+                    operator,
+                    line,
+                    column
+                )
+                continue
+
+            # Single-character operators and parentheses
             if char in self.SINGLE_CHAR_TOKENS:
+
                 line = self.line
                 column = self.column
 

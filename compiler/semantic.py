@@ -61,7 +61,7 @@ class SemanticAnalyzer:
                 "Unknown statement type."
             )
 
-    # Evaluate expressions
+       # Evaluate expressions
     def evaluate_expression(self, expression):
 
         if isinstance(expression, Number):
@@ -71,17 +71,14 @@ class SemanticAnalyzer:
 
             if not self.symbol_table.exists(expression.name):
                 raise SemanticError(
-                    f"Variable '{expression.name}' "
-                    f"is not declared."
+                    f"Variable '{expression.name}' is not declared."
                 )
 
             return self.symbol_table.lookup(expression.name)
 
         elif isinstance(expression, UnaryOperation):
 
-            value = self.evaluate_expression(
-                expression.operand
-            )
+            value = self.evaluate_expression(expression.operand)
 
             if expression.operator == "-":
                 return -value
@@ -89,20 +86,25 @@ class SemanticAnalyzer:
             elif expression.operator == "+":
                 return +value
 
+            elif expression.operator == "NOT":
+
+                if not isinstance(value, bool):
+                    raise SemanticError(
+                        "NOT requires a Boolean value."
+                    )
+
+                return not value
+
             raise SemanticError(
                 f"Invalid unary operator '{expression.operator}'."
             )
 
         elif isinstance(expression, BinaryOperation):
 
-            left = self.evaluate_expression(
-                expression.left
-            )
+            left = self.evaluate_expression(expression.left)
+            right = self.evaluate_expression(expression.right)
 
-            right = self.evaluate_expression(
-                expression.right
-            )
-
+            # Arithmetic operators
             if expression.operator == "+":
                 return left + right
 
@@ -115,26 +117,52 @@ class SemanticAnalyzer:
             elif expression.operator == "/":
 
                 if right == 0:
-                    raise SemanticError(
-                        "Division by zero."
-                    )
+                    raise SemanticError("Division by zero.")
 
                 return left / right
 
             elif expression.operator == "%":
 
                 if right == 0:
-                    raise SemanticError(
-                        "Modulo by zero."
-                    )
+                    raise SemanticError("Modulo by zero.")
 
                 return left % right
+
+            # Comparison operators
+            elif expression.operator == "<":
+                return left < right
+
+            elif expression.operator == ">":
+                return left > right
+
+            elif expression.operator == "<=":
+                return left <= right
+
+            elif expression.operator == ">=":
+                return left >= right
+
+            elif expression.operator == "==":
+                return left == right
+
+            elif expression.operator == "!=":
+                return left != right
+
+            # Logical operators
+            elif expression.operator in ("AND", "OR"):
+
+                if not isinstance(left, bool) or not isinstance(right, bool):
+                    raise SemanticError(
+                        f"{expression.operator} requires Boolean operands."
+                    )
+
+                if expression.operator == "AND":
+                    return left and right
+
+                return left or right
 
             raise SemanticError(
                 f"Invalid operator '{expression.operator}'."
             )
 
         else:
-            raise SemanticError(
-                "Invalid expression."
-            )
+            raise SemanticError("Invalid expression.")

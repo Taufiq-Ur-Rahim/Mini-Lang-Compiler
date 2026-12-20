@@ -74,6 +74,7 @@ class TACGenerator:
 
             return expression.name
 
+        # Unary operations: +, -, NOT
         elif isinstance(expression, UnaryOperation):
 
             operand = self.generate_expression(
@@ -82,12 +83,21 @@ class TACGenerator:
 
             temp = self.new_temp()
 
-            self.instructions.append(
-                f"{temp} = {expression.operator}{operand}"
-            )
+            if expression.operator == "NOT":
+
+                self.instructions.append(
+                    f"{temp} = NOT {operand}"
+                )
+
+            else:
+
+                self.instructions.append(
+                    f"{temp} = {expression.operator}{operand}"
+                )
 
             return temp
 
+        # Binary operations: arithmetic, comparison, logical
         elif isinstance(expression, BinaryOperation):
 
             left = self.generate_expression(
@@ -101,8 +111,7 @@ class TACGenerator:
             temp = self.new_temp()
 
             self.instructions.append(
-                f"{temp} = {left} "
-                f"{expression.operator} {right}"
+                f"{temp} = {left} {expression.operator} {right}"
             )
 
             return temp

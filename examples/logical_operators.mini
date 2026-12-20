@@ -1,0 +1,18 @@
+START
+
+LET x = 10
+LET y = 20
+PRINT x+y/(2)
+PRINT x < y
+PRINT x > y
+PRINT x <= 10
+PRINT y >= 20
+
+PRINT x == 10
+PRINT x != y
+
+PRINT x < y AND y > 15
+PRINT x > y OR y == 20
+PRINT NOT x > y
+
+END
