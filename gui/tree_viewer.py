@@ -1,108 +1,132 @@
 
-import customtkinter as ctk
 import tkinter as tk
+from tkinter import ttk
+import customtkinter as ctk
 
 
 class TreeViewer(ctk.CTkFrame):
 
+    COLORS = {
+        "program": "#2563EB",
+        "statement": "#7C3AED",
+        "operator": "#D97706",
+        "identifier": "#0891B2",
+        "number": "#059669",
+        "default": "#475569"
+    }
+
+    TEXT_COLOR = "#FFFFFF"
+    LINE_COLOR = "#22C55E"
+    BG_COLOR = "#1E222A"
+
     def __init__(self, master, **kwargs):
-        super().__init__(master, **kwargs)
+        super().__init__(master, fg_color=self.BG_COLOR, **kwargs)
 
-        self.configure(fg_color="#252a33")
-
-        self.current_ast = None
+        self.root_node = None
         self.zoom = 1.0
+        self.fullscreen_window = None
+        self.fullscreen_canvas = None
 
-        self.colors = {
-            "program": "#42BDB2",
-            "statement": "#62A9E5",
-            "operator": "#E6AE58",
-            "identifier": "#83C77B",
-            "number": "#B99AE8",
-            "default": "#DCE1E8"
-        }
+        self.create_toolbar()
+        self.create_canvas()
 
-        # Toolbar
+    # ---------------------------------------
+    # TOOLBAR
+    # ---------------------------------------
+
+    def create_toolbar(self):
+
         toolbar = ctk.CTkFrame(
             self,
-            fg_color="transparent"
+            fg_color="#252B36",
+            corner_radius=8
         )
-        toolbar.pack(fill="x", padx=8, pady=5)
+        toolbar.pack(fill="x", padx=8, pady=8)
 
         ctk.CTkLabel(
             toolbar,
-            text="SYNTAX TREE",
-            text_color="#83B8D9",
-            font=("Segoe UI", 11, "bold")
-        ).pack(side="left")
+            text="Syntax Tree",
+            font=("Segoe UI", 15, "bold")
+        ).pack(side="left", padx=12, pady=8)
 
         ctk.CTkButton(
             toolbar,
             text="−",
-            width=30,
-            height=27,
+            width=35,
             command=lambda: self.change_zoom(-0.1)
-        ).pack(side="right", padx=2)
+        ).pack(side="right", padx=3)
 
         ctk.CTkButton(
             toolbar,
             text="+",
-            width=30,
-            height=27,
+            width=35,
             command=lambda: self.change_zoom(0.1)
-        ).pack(side="right", padx=2)
+        ).pack(side="right", padx=3)
 
         ctk.CTkButton(
             toolbar,
             text="Reset",
-            width=48,
-            height=27,
+            width=60,
             command=self.reset_zoom
-        ).pack(side="right", padx=4)
+        ).pack(side="right", padx=3)
 
-        # Canvas and scrollbars
-        body = ctk.CTkFrame(
+        ctk.CTkButton(
+            toolbar,
+            text="⛶ Open Full Screen Tree",
+            width=190,
+            fg_color="#2563EB",
+            hover_color="#1D4ED8",
+            command=self.open_fullscreen_tree
+        ).pack(side="right", padx=8)
+
+    # ---------------------------------------
+    # MAIN CANVAS
+    # ---------------------------------------
+
+    def create_canvas(self):
+
+        frame = ctk.CTkFrame(
             self,
-            fg_color="transparent"
+            fg_color=self.BG_COLOR
         )
-        body.pack(fill="both", expand=True)
+        frame.pack(fill="both", expand=True, padx=5, pady=5)
 
         self.canvas = tk.Canvas(
-            body,
-            bg="#252a33",
+            frame,
+            bg=self.BG_COLOR,
             highlightthickness=0
         )
 
-        self.v_scroll = tk.Scrollbar(
-            body,
-            orient="vertical",
-            command=self.canvas.yview
-        )
-
-        self.h_scroll = tk.Scrollbar(
-            body,
+        x_scroll = ttk.Scrollbar(
+            frame,
             orient="horizontal",
             command=self.canvas.xview
         )
 
-        self.canvas.configure(
-            yscrollcommand=self.v_scroll.set,
-            xscrollcommand=self.h_scroll.set
+        y_scroll = ttk.Scrollbar(
+            frame,
+            orient="vertical",
+            command=self.canvas.yview
         )
 
-        self.canvas.grid(row=0, column=0, sticky="nsew")
-        self.v_scroll.grid(row=0, column=1, sticky="ns")
-        self.h_scroll.grid(row=1, column=0, sticky="ew")
+        self.canvas.configure(
+            xscrollcommand=x_scroll.set,
+            yscrollcommand=y_scroll.set
+        )
 
-        body.grid_rowconfigure(0, weight=1)
-        body.grid_columnconfigure(0, weight=1)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        y_scroll.pack(side="right", fill="y")
+        x_scroll.pack(side="bottom", fill="x")
 
         self.canvas.bind(
             "<Configure>",
-            self.on_resize
+            lambda event: self.redraw_tree()
         )
 
-    # Convert AST to visual tree
+    # ---------------------------------------
+    # AST CONVERSION
+    # ---------------------------------------
+
     def build_tree(self, node):
 
         if node is None:
@@ -111,46 +135,47 @@ class TreeViewer(ctk.CTkFrame):
         name = type(node).__name__
 
         if name == "Program":
+            children = [
+                self.build_tree(statement)
+                for statement in node.statements
+            ]
             return self.make_node(
-                "PROGRAM", "Main program", "program",
-                [self.build_tree(x) for x in node.statements]
+                "PROGRAM",
+                "Complete NexLang program",
+                "program",
+                children
             )
 
-        if name == "LetStatement":
+        elif name == "LetStatement":
+
             return self.make_node(
-                "LET", f"Assignment: {node.name}", "statement",
+                "LET",
+                f"Declare variable: {node.name}",
+                "statement",
+                [
+                    self.make_node(
+                        str(node.name),
+                        "Variable name",
+                        "identifier"
+                    ),
+                    self.build_tree(node.expression)
+                ]
+            )
+
+        elif name == "PrintStatement":
+
+            return self.make_node(
+                "PRINT",
+                "Display output on screen",
+                "statement",
                 [self.build_tree(node.expression)]
             )
 
-        if name == "PrintStatement":
-            return self.make_node(
-                "PRINT", "Display output", "statement",
-                [self.build_tree(node.expression)]
-            )
-
-        if name == "BinaryOperation":
-
-            descriptions = {
-                "+": "Addition",
-                "-": "Subtraction",
-                "*": "Multiplication",
-                "/": "Division",
-                "%": "Modulus",
-                ">": "Greater than",
-                "<": "Less than",
-                ">=": "Greater or equal",
-                "<=": "Less or equal",
-                "==": "Equal to",
-                "!=": "Not equal",
-                "AND": "Logical AND",
-                "OR": "Logical OR"
-            }
-
-            op = str(node.operator)
+        elif name == "BinaryOperation":
 
             return self.make_node(
-                op,
-                descriptions.get(op, "Operation"),
+                str(node.operator),
+                f"Operation: {node.operator}",
                 "operator",
                 [
                     self.build_tree(node.left),
@@ -158,47 +183,50 @@ class TreeViewer(ctk.CTkFrame):
                 ]
             )
 
-        if name == "UnaryOperation":
-            op = str(node.operator)
-
-            descriptions = {
-                "NOT": "Logical NOT",
-                "-": "Unary minus",
-                "+": "Unary plus"
-            }
+        elif name == "UnaryOperation":
 
             return self.make_node(
-                op,
-                descriptions.get(op, "Unary operation"),
+                str(node.operator),
+                "Unary operation",
                 "operator",
                 [self.build_tree(node.operand)]
             )
 
-        if name == "Number":
+        elif name == "Number":
+
             return self.make_node(
                 str(node.value),
-                "Number value",
+                "Numeric value",
                 "number"
             )
 
-        if name == "Identifier":
+        elif name == "Identifier":
+
             return self.make_node(
                 str(node.name),
-                "Variable",
+                "Variable reference",
                 "identifier"
             )
 
-        return self.make_node(name, "AST node", "default")
+        return self.make_node(
+            name.upper(),
+            "Syntax element",
+            "default"
+        )
 
-    def make_node(self, label, hint, kind, children=None):
+    def make_node(self, label, explanation, category, children=None):
+
         return {
-            "label": label,
-            "hint": hint,
-            "kind": kind,
+            "label": str(label),
+            "explanation": explanation,
+            "category": category,
             "children": children or []
         }
 
-    # Calculate width of each subtree
+    # ---------------------------------------
+    # TREE LAYOUT
+    # ---------------------------------------
+
     def calculate_width(self, node):
 
         children = node["children"]
@@ -213,34 +241,46 @@ class TreeViewer(ctk.CTkFrame):
 
     def get_depth(self, node):
 
-        if not node["children"]:
-            return 0
+        children = node["children"]
+
+        if not children:
+            return 1
 
         return 1 + max(
             self.get_depth(child)
-            for child in node["children"]
+            for child in children
         )
 
-    # Calculate node dimensions
-    def node_dimensions(self, node):
+    def node_dimensions(self, node, scale):
 
-        font_size = int(15 * self.zoom)
+        label = node["label"]
 
-        width = max(
-            42 * self.zoom,
-            len(node["label"]) * font_size * 0.65 + 28 * self.zoom
-        )
-
-        height = 48 * self.zoom
+        width = max(76, len(label) * 11 + 30) * scale
+        height = 58 * scale
 
         return width, height
 
-    # Draw nodes and connections
-    def draw_node(self, node, x, y, gap_x, gap_y):
+    # ---------------------------------------
+    # DRAW TREE
+    # ---------------------------------------
+
+    def draw_node(
+        self,
+        canvas,
+        node,
+        x,
+        y,
+        scale,
+        gap_x,
+        gap_y,
+        positions
+    ):
 
         children = node["children"]
 
-        width, height = self.node_dimensions(node)
+        width, height = self.node_dimensions(node, scale)
+
+        positions.append((node, x, y, width, height))
 
         if children:
 
@@ -255,83 +295,173 @@ class TreeViewer(ctk.CTkFrame):
 
             for child, child_units in zip(children, child_widths):
 
-                child_x = current_x + child_units * gap_x / 2
-                child_y = y + gap_y
-
-                child_node_width, child_height = (
-                    self.node_dimensions(child)
+                child_center = (
+                    current_x + child_units * gap_x / 2
                 )
 
-                # Connection line
-                self.canvas.create_line(
+                child_y = y + gap_y
+
+                child_node_width, child_node_height = (
+                    self.node_dimensions(child, scale)
+                )
+
+                # Green connection line
+                canvas.create_line(
                     x,
                     y + height / 2,
-                    child_x,
-                    child_y - child_height / 2,
-                    fill="#648E54",
-                    width=2
+                    child_center,
+                    child_y - child_node_height / 2,
+                    fill=self.LINE_COLOR,
+                    width=max(2, 2 * scale),
+                    smooth=True
                 )
 
                 self.draw_node(
+                    canvas,
                     child,
-                    child_x,
+                    child_center,
                     child_y,
+                    scale,
                     gap_x,
-                    gap_y
+                    gap_y,
+                    positions
                 )
 
                 current_x += child_units * gap_x
 
-        # Node color
-        color = self.colors.get(
-            node["kind"],
-            self.colors["default"]
+    def render_tree(self, canvas, scale, full_screen=False):
+
+        canvas.delete("all")
+
+        if self.root_node is None:
+            canvas.create_text(
+                300,
+                150,
+                text="Run your NexLang program to generate the Syntax Tree",
+                fill="#AAB4C5",
+                font=("Segoe UI", 14)
+            )
+            return
+
+        units = self.calculate_width(self.root_node)
+        depth = self.get_depth(self.root_node)
+
+        gap_x = (180 if full_screen else 125) * scale
+        gap_y = (155 if full_screen else 125) * scale
+
+        node_width, node_height = self.node_dimensions(
+            self.root_node,
+            scale
         )
 
-        # Oval node
-        self.canvas.create_oval(
-            x - width / 2,
-            y - height / 2,
-            x + width / 2,
-            y + height / 2,
-            fill="#303B4A",
-            outline=color,
-            width=2
+        total_width = max(900 * scale, units * gap_x + 200)
+        total_height = max(500 * scale, depth * gap_y + 180)
+
+        center_x = total_width / 2
+        start_y = 90 * scale
+
+        canvas.configure(
+            scrollregion=(0, 0, total_width, total_height)
         )
 
-        # Label inside node
-        self.canvas.create_text(
-            x,
-            y,
-            text=node["label"],
-            fill=color,
-            font=("Segoe UI", int(15 * self.zoom), "bold")
+        positions = []
+
+        self.draw_node(
+            canvas,
+            self.root_node,
+            center_x,
+            start_y,
+            scale,
+            gap_x,
+            gap_y,
+            positions
         )
 
-        # Explanation below node
-        self.canvas.create_text(
-            x,
-            y + height / 2 + 14 * self.zoom,
-            text=node["hint"],
-            fill="#AAB8C9",
-            font=("Segoe UI", max(8, int(9 * self.zoom)))
-        )
+        # Draw nodes after drawing all connections
+        for node, x, y, width, height in positions:
 
-    # Render complete tree
+            color = self.COLORS.get(
+                node["category"],
+                self.COLORS["default"]
+            )
+
+            canvas.create_oval(
+                x - width / 2,
+                y - height / 2,
+                x + width / 2,
+                y + height / 2,
+                fill=color,
+                outline="#FFFFFF",
+                width=max(2, 2 * scale)
+            )
+
+            canvas.create_text(
+                x,
+                y - 5 * scale,
+                text=node["label"],
+                fill=self.TEXT_COLOR,
+                font=(
+                    "Segoe UI",
+                    max(9, int(12 * scale)),
+                    "bold"
+                ),
+                width=width - 12 * scale
+            )
+
+            canvas.create_text(
+                x,
+                y + height / 2 + 18 * scale,
+                text=node["explanation"],
+                fill="#CBD5E1",
+                font=(
+                    "Segoe UI",
+                    max(8, int(9 * scale))
+                ),
+                width=max(100, width + 65 * scale)
+            )
+
+    # ---------------------------------------
+    # UPDATE TREE
+    # ---------------------------------------
+
     def update_tree(self, ast):
 
-        self.current_ast = ast
+        if ast is None:
+            return
+
+        self.root_node = self.build_tree(ast)
+
         self.redraw_tree()
 
-    def on_resize(self, event):
+        if (
+            self.fullscreen_window is not None
+            and self.fullscreen_window.winfo_exists()
+        ):
+            self.render_tree(
+                self.fullscreen_canvas,
+                1.35,
+                full_screen=True
+            )
 
-        if self.current_ast is not None:
-            self.after_idle(self.redraw_tree)
+    def redraw_tree(self):
+
+        if not hasattr(self, "canvas"):
+            return
+
+        self.render_tree(
+            self.canvas,
+            self.zoom,
+            full_screen=False
+        )
+
+    # ---------------------------------------
+    # ZOOM
+    # ---------------------------------------
 
     def change_zoom(self, amount):
 
         self.zoom = max(
-            0.55,
+            0.5,
             min(1.6, self.zoom + amount)
         )
 
@@ -342,62 +472,163 @@ class TreeViewer(ctk.CTkFrame):
         self.zoom = 1.0
         self.redraw_tree()
 
-    def redraw_tree(self):
+    # ---------------------------------------
+    # FULL SCREEN WINDOW
+    # ---------------------------------------
 
-        if self.current_ast is None:
-            self.canvas.delete("all")
+    def open_fullscreen_tree(self):
+
+        if self.root_node is None:
             return
 
-        self.canvas.delete("all")
+        # Reuse existing full-screen window
+        if (
+            self.fullscreen_window is not None
+            and self.fullscreen_window.winfo_exists()
+        ):
+            self.fullscreen_window.lift()
+            return
 
-        tree = self.build_tree(self.current_ast)
+        window = ctk.CTkToplevel(self)
+        self.fullscreen_window = window
 
-        self.canvas.update_idletasks()
+        window.title("NexLang - Complete Syntax Tree")
+        window.configure(fg_color=self.BG_COLOR)
+        window.state("zoomed")
 
-        visible_width = max(
-            self.canvas.winfo_width(), 300
+        # Header
+        header = ctk.CTkFrame(
+            window,
+            fg_color="#252B36",
+            corner_radius=10
+        )
+        header.pack(fill="x", padx=15, pady=12)
+
+        ctk.CTkLabel(
+            header,
+            text="NexLang - Complete Syntax Tree",
+            font=("Segoe UI", 24, "bold")
+        ).pack(side="left", padx=20, pady=12)
+
+        ctk.CTkButton(
+            header,
+            text="− Zoom Out",
+            width=100,
+            command=lambda: self.fullscreen_zoom(-0.1)
+        ).pack(side="right", padx=5)
+
+        ctk.CTkButton(
+            header,
+            text="+ Zoom In",
+            width=100,
+            command=lambda: self.fullscreen_zoom(0.1)
+        ).pack(side="right", padx=5)
+
+        ctk.CTkButton(
+            header,
+            text="Reset Zoom",
+            width=100,
+            command=self.fullscreen_reset_zoom
+        ).pack(side="right", padx=5)
+
+        ctk.CTkButton(
+            header,
+            text="Close",
+            width=80,
+            fg_color="#DC2626",
+            hover_color="#B91C1C",
+            command=window.destroy
+        ).pack(side="right", padx=15)
+
+        # Canvas
+        frame = ctk.CTkFrame(
+            window,
+            fg_color=self.BG_COLOR
+        )
+        frame.pack(
+            fill="both",
+            expand=True,
+            padx=15,
+            pady=(0, 15)
         )
 
-        visible_height = max(
-            self.canvas.winfo_height(), 250
+        self.fullscreen_canvas = tk.Canvas(
+            frame,
+            bg=self.BG_COLOR,
+            highlightthickness=0
         )
 
-        units = self.calculate_width(tree)
-        depth = self.get_depth(tree)
-
-        # Layout dimensions
-        gap_x = 125 * self.zoom
-        gap_y = 125 * self.zoom
-
-        required_width = max(
-            visible_width,
-            units * gap_x + 100
+        x_scroll = ttk.Scrollbar(
+            frame,
+            orient="horizontal",
+            command=self.fullscreen_canvas.xview
         )
 
-        required_height = max(
-            visible_height,
-            (depth + 1) * gap_y + 100
+        y_scroll = ttk.Scrollbar(
+            frame,
+            orient="vertical",
+            command=self.fullscreen_canvas.yview
         )
 
-        # Center the tree
-        root_x = required_width / 2
-        root_y = 65 * self.zoom
-
-        self.draw_node(
-            tree,
-            root_x,
-            root_y,
-            gap_x,
-            gap_y
+        self.fullscreen_canvas.configure(
+            xscrollcommand=x_scroll.set,
+            yscrollcommand=y_scroll.set
         )
 
-        self.canvas.configure(
-            scrollregion=(
-                0, 0,
-                required_width,
-                required_height
+        self.fullscreen_canvas.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        y_scroll.pack(side="right", fill="y")
+        x_scroll.pack(side="bottom", fill="x")
+
+        self.fullscreen_zoom_value = 1.35
+
+        self.render_tree(
+            self.fullscreen_canvas,
+            self.fullscreen_zoom_value,
+            full_screen=True
+        )
+
+        window.bind(
+            "<Escape>",
+            lambda event: window.destroy()
+        )
+
+        window.protocol(
+            "WM_DELETE_WINDOW",
+            window.destroy
+        )
+
+    def fullscreen_zoom(self, amount):
+
+        self.fullscreen_zoom_value = max(
+            0.65,
+            min(2.0, self.fullscreen_zoom_value + amount)
+        )
+
+        if (
+            self.fullscreen_canvas is not None
+            and self.fullscreen_canvas.winfo_exists()
+        ):
+            self.render_tree(
+                self.fullscreen_canvas,
+                self.fullscreen_zoom_value,
+                full_screen=True
             )
-        )
 
-        self.canvas.xview_moveto(0)
-        self.canvas.yview_moveto(0)
+    def fullscreen_reset_zoom(self):
+
+        self.fullscreen_zoom_value = 1.35
+
+        if (
+            self.fullscreen_canvas is not None
+            and self.fullscreen_canvas.winfo_exists()
+        ):
+            self.render_tree(
+                self.fullscreen_canvas,
+                self.fullscreen_zoom_value,
+                full_screen=True
+            )
