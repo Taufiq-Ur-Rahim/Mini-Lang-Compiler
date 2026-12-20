@@ -19,13 +19,19 @@ class TreeViewer(ctk.CTkFrame):
     LINE_COLOR = "#22C55E"
     BG_COLOR = "#1E222A"
 
+    MIN_ZOOM = 0.15
+    MAX_ZOOM = 2.0
+    ZOOM_STEP = 0.1
+
     def __init__(self, master, **kwargs):
         super().__init__(master, fg_color=self.BG_COLOR, **kwargs)
 
         self.root_node = None
         self.zoom = 1.0
+
         self.fullscreen_window = None
         self.fullscreen_canvas = None
+        self.fullscreen_zoom_value = 1.35
 
         self.create_toolbar()
         self.create_canvas()
@@ -53,14 +59,14 @@ class TreeViewer(ctk.CTkFrame):
             toolbar,
             text="−",
             width=35,
-            command=lambda: self.change_zoom(-0.1)
+            command=lambda: self.change_zoom(-self.ZOOM_STEP)
         ).pack(side="right", padx=3)
 
         ctk.CTkButton(
             toolbar,
             text="+",
             width=35,
-            command=lambda: self.change_zoom(0.1)
+            command=lambda: self.change_zoom(self.ZOOM_STEP)
         ).pack(side="right", padx=3)
 
         ctk.CTkButton(
@@ -118,11 +124,6 @@ class TreeViewer(ctk.CTkFrame):
         y_scroll.pack(side="right", fill="y")
         x_scroll.pack(side="bottom", fill="x")
 
-        self.canvas.bind(
-            "<Configure>",
-            lambda event: self.redraw_tree()
-        )
-
     # ---------------------------------------
     # AST CONVERSION
     # ---------------------------------------
@@ -135,10 +136,12 @@ class TreeViewer(ctk.CTkFrame):
         name = type(node).__name__
 
         if name == "Program":
+
             children = [
                 self.build_tree(statement)
                 for statement in node.statements
             ]
+
             return self.make_node(
                 "PROGRAM",
                 "Complete NexLang program",
@@ -290,7 +293,6 @@ class TreeViewer(ctk.CTkFrame):
             ]
 
             total_width = sum(child_widths) * gap_x
-
             current_x = x - total_width / 2
 
             for child, child_units in zip(children, child_widths):
@@ -305,14 +307,13 @@ class TreeViewer(ctk.CTkFrame):
                     self.node_dimensions(child, scale)
                 )
 
-                # Green connection line
                 canvas.create_line(
                     x,
                     y + height / 2,
                     child_center,
                     child_y - child_node_height / 2,
                     fill=self.LINE_COLOR,
-                    width=max(2, 2 * scale),
+                    width=max(1, 2 * scale),
                     smooth=True
                 )
 
@@ -334,6 +335,7 @@ class TreeViewer(ctk.CTkFrame):
         canvas.delete("all")
 
         if self.root_node is None:
+
             canvas.create_text(
                 300,
                 150,
@@ -349,13 +351,15 @@ class TreeViewer(ctk.CTkFrame):
         gap_x = (180 if full_screen else 125) * scale
         gap_y = (155 if full_screen else 125) * scale
 
-        node_width, node_height = self.node_dimensions(
-            self.root_node,
-            scale
+        total_width = max(
+            900 * scale,
+            units * gap_x + 200
         )
 
-        total_width = max(900 * scale, units * gap_x + 200)
-        total_height = max(500 * scale, depth * gap_y + 180)
+        total_height = max(
+            500 * scale,
+            depth * gap_y + 180
+        )
 
         center_x = total_width / 2
         start_y = 90 * scale
@@ -377,7 +381,7 @@ class TreeViewer(ctk.CTkFrame):
             positions
         )
 
-        # Draw nodes after drawing all connections
+        # Draw nodes after connecting lines
         for node, x, y, width, height in positions:
 
             color = self.COLORS.get(
@@ -392,7 +396,7 @@ class TreeViewer(ctk.CTkFrame):
                 y + height / 2,
                 fill=color,
                 outline="#FFFFFF",
-                width=max(2, 2 * scale)
+                width=max(1, 2 * scale)
             )
 
             canvas.create_text(
@@ -402,10 +406,10 @@ class TreeViewer(ctk.CTkFrame):
                 fill=self.TEXT_COLOR,
                 font=(
                     "Segoe UI",
-                    max(9, int(12 * scale)),
+                    max(6, int(12 * scale)),
                     "bold"
                 ),
-                width=width - 12 * scale
+                width=max(20, width - 12 * scale)
             )
 
             canvas.create_text(
@@ -415,9 +419,9 @@ class TreeViewer(ctk.CTkFrame):
                 fill="#CBD5E1",
                 font=(
                     "Segoe UI",
-                    max(8, int(9 * scale))
+                    max(6, int(9 * scale))
                 ),
-                width=max(100, width + 65 * scale)
+                width=max(50, width + 65 * scale)
             )
 
     # ---------------------------------------
@@ -439,7 +443,7 @@ class TreeViewer(ctk.CTkFrame):
         ):
             self.render_tree(
                 self.fullscreen_canvas,
-                1.35,
+                self.fullscreen_zoom_value,
                 full_screen=True
             )
 
@@ -455,14 +459,14 @@ class TreeViewer(ctk.CTkFrame):
         )
 
     # ---------------------------------------
-    # ZOOM
+    # NORMAL VIEW ZOOM
     # ---------------------------------------
 
     def change_zoom(self, amount):
 
         self.zoom = max(
-            0.5,
-            min(1.6, self.zoom + amount)
+            self.MIN_ZOOM,
+            min(self.MAX_ZOOM, self.zoom + amount)
         )
 
         self.redraw_tree()
@@ -481,7 +485,6 @@ class TreeViewer(ctk.CTkFrame):
         if self.root_node is None:
             return
 
-        # Reuse existing full-screen window
         if (
             self.fullscreen_window is not None
             and self.fullscreen_window.winfo_exists()
@@ -496,7 +499,6 @@ class TreeViewer(ctk.CTkFrame):
         window.configure(fg_color=self.BG_COLOR)
         window.state("zoomed")
 
-        # Header
         header = ctk.CTkFrame(
             window,
             fg_color="#252B36",
@@ -514,14 +516,14 @@ class TreeViewer(ctk.CTkFrame):
             header,
             text="− Zoom Out",
             width=100,
-            command=lambda: self.fullscreen_zoom(-0.1)
+            command=lambda: self.fullscreen_zoom(-self.ZOOM_STEP)
         ).pack(side="right", padx=5)
 
         ctk.CTkButton(
             header,
             text="+ Zoom In",
             width=100,
-            command=lambda: self.fullscreen_zoom(0.1)
+            command=lambda: self.fullscreen_zoom(self.ZOOM_STEP)
         ).pack(side="right", padx=5)
 
         ctk.CTkButton(
@@ -540,7 +542,6 @@ class TreeViewer(ctk.CTkFrame):
             command=window.destroy
         ).pack(side="right", padx=15)
 
-        # Canvas
         frame = ctk.CTkFrame(
             window,
             fg_color=self.BG_COLOR
@@ -602,11 +603,15 @@ class TreeViewer(ctk.CTkFrame):
             window.destroy
         )
 
+    # ---------------------------------------
+    # FULL SCREEN ZOOM
+    # ---------------------------------------
+
     def fullscreen_zoom(self, amount):
 
         self.fullscreen_zoom_value = max(
-            0.65,
-            min(2.0, self.fullscreen_zoom_value + amount)
+            self.MIN_ZOOM,
+            min(self.MAX_ZOOM, self.fullscreen_zoom_value + amount)
         )
 
         if (
