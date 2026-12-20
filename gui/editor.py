@@ -1,108 +1,96 @@
-
 import customtkinter as ctk
 import tkinter as tk
 import re
 
 
 class CodeEditor(ctk.CTkFrame):
+    """NexLang source editor with synchronized line numbers and highlighting."""
+
+    COLORS = {
+        "keyword": "#C4A7FF",
+        "logical": "#F0ABFC",
+        "number": "#FBBF24",
+        "string": "#86EFAC",
+        "comment": "#71839B",
+        "operator": "#67D5F5",
+    }
 
     def __init__(self, master, **kwargs):
         super().__init__(
             master,
-            fg_color="#151F2E",
-            corner_radius=9,
+            fg_color="#111B2A",
+            corner_radius=10,
+            border_width=1,
+            border_color="#26364B",
             **kwargs
         )
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        # LINE NUMBERS
         self.line_numbers = tk.Text(
             self,
-            width=5,
+            width=4,
             padx=10,
-            pady=12,
-            font=("Consolas", 13),
-            bg="#151F2E",
-            fg="#64748B",
+            pady=16,
+            font=("Cascadia Code", 12),
+            bg="#111B2A",
+            fg="#60738C",
             relief="flat",
             borderwidth=0,
             state="disabled",
             wrap="none",
-            takefocus=0
+            takefocus=0,
+            highlightthickness=0,
+            selectbackground="#111B2A",
         )
+        self.line_numbers.grid(row=0, column=0, sticky="ns")
 
-        self.line_numbers.grid(
-            row=0,
-            column=0,
-            sticky="ns"
-        )
-
-        # SOURCE CODE EDITOR
         self.text = ctk.CTkTextbox(
             self,
-            font=("Consolas", 14),
+            font=("Cascadia Code", 13),
             wrap="none",
             activate_scrollbars=True,
             undo=True,
             corner_radius=0,
-            fg_color="#151F2E",
-            text_color="#DCE6F2",
-            scrollbar_button_color="#334155",
-            scrollbar_button_hover_color="#475569"
+            fg_color="#111B2A",
+            text_color="#DCE7F5",
+            scrollbar_button_color="#34465F",
+            scrollbar_button_hover_color="#4B6688",
         )
-
-        self.text.grid(
-            row=0,
-            column=1,
-            sticky="nsew"
-        )
-
+        self.text.grid(row=0, column=1, sticky="nsew")
         self.widget = self.text._textbox
 
         self.widget.configure(
-            background="#151F2E",
-            foreground="#DCE6F2",
-            insertbackground="#38BDF8",
-            selectbackground="#264B70",
+            background="#111B2A",
+            foreground="#DCE7F5",
+            insertbackground="#67D5F5",
+            selectbackground="#244B70",
             selectforeground="#FFFFFF",
             borderwidth=0,
             padx=12,
-            pady=12,
-            font=("Consolas", 14),
-            tabs=("4c")
+            pady=16,
+            font=("Cascadia Code", 13),
+            tabs=("4c"),
+            highlightthickness=0,
+            wrap="none",
         )
 
-        # SYNTAX COLORS
-        self.widget.tag_configure(
-            "keyword",
-            foreground="#C084FC"
-        )
-
-        self.widget.tag_configure(
-            "number",
-            foreground="#FBBF24"
-        )
+        for tag, color in self.COLORS.items():
+            self.widget.tag_configure(tag, foreground=color)
 
         self.widget.tag_configure(
-            "string",
-            foreground="#86EFAC"
+            "current_line",
+            background="#17263A",
         )
+        self.widget.tag_lower("current_line")
 
-        self.widget.tag_configure(
-            "comment",
-            foreground="#64748B"
-        )
-
-        self.widget.tag_configure(
-            "operator",
-            foreground="#38BDF8"
-        )
-
-        # EVENTS
         self.widget.bind("<KeyRelease>", self.on_change)
-        self.widget.bind("<MouseWheel>", self.update_line_numbers)
+        self.widget.bind("<ButtonRelease-1>", self.update_current_line)
+        self.widget.bind("<MouseWheel>", self._schedule_line_sync)
+        self.widget.bind("<Configure>", self._schedule_line_sync)
+        self.widget.bind("<Tab>", self.insert_spaces)
+        self.widget.bind("<Return>", self.on_enter)
 
         self.set_code(
             "START\n"
@@ -118,117 +106,97 @@ class CodeEditor(ctk.CTkFrame):
             "PRINT sum\n"
             "PRINT product\n"
             "\n"
+            "PRINT x < y AND y > 15\n"
+            "PRINT NOT x > y\n"
+            "\n"
             "END\n"
         )
 
-    # GET SOURCE CODE
     def get_code(self):
         return self.widget.get("1.0", "end-1c")
 
-    # SET SOURCE CODE
     def set_code(self, code):
         self.widget.delete("1.0", "end")
         self.widget.insert("1.0", code)
-
         self.highlight()
         self.update_line_numbers()
+        self.update_current_line()
 
-    # HANDLE CHANGES
+    def insert_spaces(self, event=None):
+        self.widget.insert("insert", "    ")
+        return "break"
+
+    def on_enter(self, event=None):
+        self.after(1, self.update_line_numbers)
+        self.after(1, self.highlight)
+        return None
+
     def on_change(self, event=None):
         self.highlight()
         self.update_line_numbers()
+        self.update_current_line()
 
-    # UPDATE LINE NUMBERS
+    def _schedule_line_sync(self, event=None):
+        self.after_idle(self.update_line_numbers)
+
     def update_line_numbers(self, event=None):
+        try:
+            last_line = int(self.widget.index("end-1c").split(".")[0])
+            visible_top = self.widget.yview()[0]
 
-        line_count = int(
-            self.widget.index("end-1c").split(".")[0]
-        )
+            self.line_numbers.configure(state="normal")
+            self.line_numbers.delete("1.0", "end")
+            self.line_numbers.insert(
+                "1.0",
+                "\n".join(str(i) for i in range(1, last_line + 1))
+            )
+            self.line_numbers.configure(state="disabled")
+            self.line_numbers.yview_moveto(visible_top)
+        except tk.TclError:
+            pass
 
-        numbers = "\n".join(
-            str(i) for i in range(1, line_count + 1)
-        )
+    def update_current_line(self, event=None):
+        self.widget.tag_remove("current_line", "1.0", "end")
+        current = self.widget.index("insert").split(".")[0]
+        self.widget.tag_add("current_line", f"{current}.0", f"{current}.end")
+        self.widget.tag_lower("current_line")
 
-        self.line_numbers.configure(state="normal")
-        self.line_numbers.delete("1.0", "end")
-        self.line_numbers.insert("1.0", numbers)
-        self.line_numbers.configure(state="disabled")
-
-        self.line_numbers.yview_moveto(
-            self.widget.yview()[0]
-        )
-
-    # SYNTAX HIGHLIGHTING
     def highlight(self):
-
         content = self.get_code()
 
-        tags = [
-            "keyword",
-            "number",
-            "string",
-            "comment",
-            "operator"
-        ]
-
-        for tag in tags:
+        for tag in self.COLORS:
             self.widget.tag_remove(tag, "1.0", "end")
 
-        # KEYWORDS
-        keywords = ["START", "END", "LET", "PRINT"]
+        patterns = [
+            ("comment", r"#[^\n]*"),
+            ("string", r'"[^"\n]*"|\'[^\'\n]*\''),
+            ("logical", r"\b(?:AND|OR|NOT)\b"),
+            ("keyword", r"\b(?:START|END|LET|PRINT)\b"),
+            ("number", r"\b\d+(?:\.\d+)?\b"),
+            ("operator", r"<=|>=|==|!=|[+\-*/%=<>()]"),
+        ]
 
-        for keyword in keywords:
-
-            pattern = rf"\b{keyword}\b"
-
+        # Apply comments and strings first; later keyword/operator tags are
+        # prevented from overriding them by skipping matches inside them.
+        protected = []
+        for tag, pattern in patterns[:2]:
             for match in re.finditer(pattern, content):
-
                 self.widget.tag_add(
-                    "keyword",
+                    tag,
                     f"1.0+{match.start()}c",
-                    f"1.0+{match.end()}c"
+                    f"1.0+{match.end()}c",
                 )
+                protected.append((match.start(), match.end()))
 
-        # NUMBERS
-        for match in re.finditer(
-            r"\b\d+(\.\d+)?\b",
-            content
-        ):
-            self.widget.tag_add(
-                "number",
-                f"1.0+{match.start()}c",
-                f"1.0+{match.end()}c"
-            )
+        def is_protected(start, end):
+            return any(start < p_end and end > p_start for p_start, p_end in protected)
 
-        # STRINGS
-        for match in re.finditer(
-            r'"[^"]*"',
-            content
-        ):
-            self.widget.tag_add(
-                "string",
-                f"1.0+{match.start()}c",
-                f"1.0+{match.end()}c"
-            )
-
-        # COMMENTS
-        for match in re.finditer(
-            r"#[^\n]*",
-            content
-        ):
-            self.widget.tag_add(
-                "comment",
-                f"1.0+{match.start()}c",
-                f"1.0+{match.end()}c"
-            )
-
-        # OPERATORS
-        for match in re.finditer(
-            r"[+\-*/%=()]",
-            content
-        ):
-            self.widget.tag_add(
-                "operator",
-                f"1.0+{match.start()}c",
-                f"1.0+{match.end()}c"
-            )
+        for tag, pattern in patterns[2:]:
+            for match in re.finditer(pattern, content):
+                if is_protected(match.start(), match.end()):
+                    continue
+                self.widget.tag_add(
+                    tag,
+                    f"1.0+{match.start()}c",
+                    f"1.0+{match.end()}c",
+                )

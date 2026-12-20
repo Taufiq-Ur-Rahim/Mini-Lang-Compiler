@@ -1,43 +1,31 @@
 
-class Executor:
+class ProgramExecutor:
 
     def __init__(self):
         self.output = []
 
-    def execute(self, generated_code):
+    def execute(self, python_code):
 
         self.output = []
 
-        # Capture print output
         def custom_print(*args, **kwargs):
-            self.output.append(
-                " ".join(str(arg) for arg in args)
-            )
-
-        execution_environment = {
-            "__builtins__": {
-                "print": custom_print
-            }
-        }
+            text = " ".join(str(arg) for arg in args)
+            self.output.append(text)
 
         try:
             exec(
-                generated_code,
-                execution_environment
+                python_code,
+                {
+                    "__builtins__": {
+                        "print": custom_print
+                    }
+                }
             )
 
             return self.output
 
         except Exception as error:
-            raise RuntimeError(
-                f"Execution Error: {error}"
-            )
+            raise Exception(f"Execution Error: {error}")
 
-    def display(self):
-
-        print("\n========== PROGRAM OUTPUT ==========")
-
-        for line in self.output:
-            print(line)
-
-        print("====================================")
+    def get_output(self):
+        return self.output

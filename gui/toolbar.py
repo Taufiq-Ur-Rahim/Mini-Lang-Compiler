@@ -1,8 +1,8 @@
-
 import customtkinter as ctk
 
 
 class ToolBar(ctk.CTkFrame):
+    """Compact IDE toolbar; callback API remains compatible with main_window."""
 
     def __init__(
         self,
@@ -13,7 +13,15 @@ class ToolBar(ctk.CTkFrame):
         run_callback,
         **kwargs
     ):
-        super().__init__(master, **kwargs)
+        super().__init__(
+            master,
+            fg_color="#1A2638",
+            corner_radius=12,
+            border_width=1,
+            border_color="#2A3A50",
+            height=62,
+            **kwargs
+        )
 
         self.new_callback = new_callback
         self.open_callback = open_callback
@@ -22,62 +30,52 @@ class ToolBar(ctk.CTkFrame):
 
         self.grid_columnconfigure(4, weight=1)
 
-        button_style = {
-            "height": 36,
+        normal = {
+            "height": 38,
             "corner_radius": 8,
-            "font": ("Arial", 12, "bold"),
-            "fg_color": "#29384D",
-            "hover_color": "#3B506B",
-            "text_color": "#E5EAF3"
+            "font": ("Segoe UI", 12, "bold"),
+            "fg_color": "#26364C",
+            "hover_color": "#354B67",
+            "text_color": "#E5EDF7",
+            "border_width": 1,
+            "border_color": "#354A63",
         }
 
         ctk.CTkButton(
-            self,
-            text="＋  New",
-            command=self.new_callback,
-            width=95,
-            **button_style
+            self, text="＋  New", command=self.new_callback,
+            width=96, **normal
         ).grid(row=0, column=0, padx=(12, 5), pady=10)
 
         ctk.CTkButton(
-            self,
-            text="📂  Open",
-            command=self.open_callback,
-            width=100,
-            **button_style
+            self, text="↗  Open", command=self.open_callback,
+            width=100, **normal
         ).grid(row=0, column=1, padx=5, pady=10)
 
         ctk.CTkButton(
-            self,
-            text="💾  Save",
-            command=self.save_callback,
-            width=100,
-            **button_style
+            self, text="▣  Save", command=self.save_callback,
+            width=100, **normal
         ).grid(row=0, column=2, padx=5, pady=10)
 
         ctk.CTkFrame(
-            self,
-            width=1,
-            height=25,
-            fg_color="#40516A"
+            self, width=1, height=28, fg_color="#3A4D65"
         ).grid(row=0, column=3, padx=12, pady=10)
 
         ctk.CTkLabel(
             self,
-            text="Ready to compile your NexLang program?",
-            font=("Arial", 11),
-            text_color="#94A3B8"
+            text="Ready  •  NexLang source editor",
+            font=("Segoe UI", 11),
+            text_color="#91A3B9",
         ).grid(row=0, column=4, sticky="w", padx=8)
 
         ctk.CTkButton(
             self,
             text="▶  RUN PROGRAM",
             command=self.run_callback,
-            width=155,
-            height=38,
+            width=164,
+            height=40,
             corner_radius=9,
-            font=("Arial", 12, "bold"),
-            fg_color="#15803D",
-            hover_color="#166534",
-            text_color="#FFFFFF"
+            font=("Segoe UI", 12, "bold"),
+            fg_color="#138A58",
+            hover_color="#0F7048",
+            text_color="#FFFFFF",
         ).grid(row=0, column=5, padx=12, pady=9)
